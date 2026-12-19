@@ -1,0 +1,128 @@
+"""The panel (panel/*.js). The first class reads the files; the second needs Node.js; the third drives the demo page in a real
+Chromium against a real server and is skipped when Playwright is not installed."""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from helpers import NODE, REPO, dls, playwright_found
+
+PANEL = REPO / 'panel'
+JS = sorted(PANEL.glob('*.js'))
+
+
+class Rule7PanelWritesNoMarkup(unittest.TestCase):
+    def test_rule7_the_panel_never_writes_text_as_markup(self):
+        """Everything the panel shows is built with createElement and textContent. A file that reaches for any way of writing
+        HTML or running a string as code fails here."""
+        bad = re.compile(r'innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write|DOMParser|createContextualFragment|\beval\s*\('
+                         r'|\bFunction\s*\(|srcdoc|setAttribute\s*\(\s*[\'"](on|href|src|style|srcset|formaction)'
+                         r'|\.\s*(src|href|action|formAction|srcset)\s*=[^=]|\.on[a-z]+\s*=[^=]|setTimeout\s*\(\s*[\'"]|setInterval\s*\(\s*[\'"]'
+                         r'|\[\s*[\'"][a-zA-Z]+[\'"]\s*\+|createRange|<template|javascript:|\.cssText\s*=|\.textContent\s*\+=')
+        self.assertEqual(len(JS), 4)
+        for f in JS:
+            text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), f.read_text(), flags=re.S)   # comments are not code
+            if f.name == 'lab-loader.js':   # its two fixed assignments: the panel's own address plus constant file names
+                for allowed in ("l.href = base + 'lab.css'", 's.src = base + f'):
+                    self.assertEqual(text.count(allowed), 1, allowed)
+                    text = text.replace(allowed, '')
+            joined = re.sub(r'\s+', ' ', text)                                    # a call split over lines is still one call
+            hit = bad.search(joined)
+            self.assertIsNone(hit, '%s: %s' % (f.name, joined[max(0, hit.start() - 40):hit.end() + 40] if hit else ''))
+
+    def test_the_hold_time_in_the_code_and_in_the_words_agree(self):
+        hold = int(re.search(r'var HOLD_MS = (\d+)', (PANEL / 'lab.js').read_text()).group(1))
+        self.assertEqual(hold, 650, 'two-thirds of a second; the note box opens at about 0.7 s')
+        readme = (REPO / 'README.md').read_text()
+        self.assertIn('press and hold it for about two-thirds of a second', readme)
+        self.assertNotIn('about a second', readme + (PANEL / 'lab.js').read_text())
+        self.assertIn('device toolbar', readme, 'how to try press and hold without a phone')
+        self.assertIn('To use a real phone you need your own https address with a login in front of the server', readme)
+
+    def test_the_demo_page_says_touch_screen_not_phone(self):
+        demo = (REPO / 'demo' / 'index.html').read_text()
+        self.assertIn('press and hold it on a touch screen', demo)
+        self.assertNotIn('on a phone', demo)
+
+    def test_the_five_panel_files_are_the_ones_the_server_serves(self):
+        self.assertEqual(sorted(p.name for p in PANEL.iterdir()), sorted(dls.PANEL_FILES))
+
+    def test_the_demo_page_carries_the_loader_tag(self):
+        self.assertIn('<script src="/design-lab/panel/lab-loader.js" defer></script>', (REPO / 'demo' / 'index.html').read_text())
+
+
+@unittest.skipUnless(NODE, 'Node.js is not installed')
+class CoreAgreesWithTheServer(unittest.TestCase):
+    def core(self, expr):
+        code = "const C=require(%s); console.log(JSON.stringify(%s))" % (json.dumps(str(PANEL / 'lab-core.js')), expr)
+        r = subprocess.run([NODE, '-e', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_moves_and_mark_limits_are_the_same(self):
+        self.assertEqual(tuple(self.core('C.MOVES')), dls.MOVES)
+        self.assertEqual(self.core('C.MARK_LIMITS'), {'strokes': dls.MARK_STROKES, 'points': dls.MARK_POINTS, 'total': dls.MARK_TOTAL, 'coordMax': dls.MARK_COORD})
+
+    def test_any_drawing_the_panel_sends_is_one_the_server_accepts(self):
+        strokes = self.core('C.normalizeMarks([[[1.4,2.6]], [[-5,-5],[30000,30000]]].concat(Array.from({length:12},(_, s)=>Array.from({length:400},(_, i)=>[i*3+s, i*2.5]))))')
+        self.assertEqual(dls.check_marks({'space': 'document', 'strokes': strokes})['strokes'], strokes)
+        self.assertEqual(strokes[0], [[1, 3], [1, 3]], 'a tap becomes a dot')
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+@unittest.skipUnless(NODE and playwright_found(), 'Playwright is not installed')
+class PanelInABrowser(unittest.TestCase):
+    def test_alt_click_press_and_hold_steer_status_and_another_site(self):
+        with tempfile.TemporaryDirectory() as t:
+            data = Path(os.path.realpath(t)) / 'data'
+            port = free_port()
+            log = open(Path(t) / 'server.log', 'w')
+            srv = subprocess.Popen([sys.executable, str(REPO / 'server' / 'design_lab_server.py'), '--site', str(REPO / 'demo'), '--data', str(data), '--port', str(port)],
+                                   stdout=log, stderr=subprocess.STDOUT)
+            try:
+                origin = 'http://127.0.0.1:%d' % port
+                for _ in range(50):
+                    try:
+                        socket.create_connection(('127.0.0.1', port), timeout=1).close()
+                        break
+                    except OSError:
+                        time.sleep(0.1)
+                r = subprocess.run([NODE, str(REPO / 'tests' / 'panel_check.mjs'), origin], capture_output=True, text=True, timeout=240, cwd=str(REPO))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                got = json.loads(r.stdout.strip().splitlines()[-1])
+            finally:
+                srv.terminate()
+                srv.wait(timeout=20)
+                log.close()
+            self.assertNotIn('error', got, got)
+            self.assertEqual(got['selectorShown'], 'h1')
+            self.assertTrue(got['sentMessage'].startswith('Sent. Status: queued.'), got)
+            self.assertEqual(got['statusText'], 'Make it <img src=x onerror="window.__pwned=1"> louder')
+            self.assertEqual((got['statusChip'], got['imagesInSheet'], got['pwned']), ('Queued', 0, False))
+            self.assertTrue(got['steerMessage'].startswith('Sent.'), got)
+            self.assertEqual(got['dialogAfterHold'], 1, 'press and hold opened the note box')
+            self.assertTrue(got['phoneSelector'].endswith('h2'), got)
+            self.assertEqual(got['crossSite']['session'], 'blocked')
+            self.assertEqual(got['crossSite']['note'], 'blocked')
+            self.assertIn(got['crossSite']['sessionNoCors'], ('opaque', 'blocked'), 'readable by nobody')   # the browser may also block a public page reaching 127.0.0.1
+            q = [json.loads(x) for x in (data / 'queue.jsonl').read_text().splitlines()]
+            self.assertEqual([(x['kind'], x.get('moves')) for x in q], [('comment', ['bolder']), ('steer', None)], 'the other site filed nothing')
+            self.assertEqual(q[1]['marks']['space'], 'document')
+            self.assertEqual(len(q[1]['marks']['strokes']), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

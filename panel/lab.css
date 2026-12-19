@@ -1,0 +1,53 @@
+/* Design Lab panel. Its own fixed dark colours, so the page under it can never make the panel unreadable. */
+.lab-root{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:14px/1.4 system-ui,sans-serif;color:#e8eaed;-webkit-tap-highlight-color:transparent}
+.lab-fab{min-width:44px;min-height:44px;padding:0 14px;border:1px solid #ffb020;border-radius:22px;background:#10141b;color:#ffb020;font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+.lab-fab:focus-visible,.lab-btn:focus-visible,.lab-x:focus-visible{outline:2px solid #ffb020;outline-offset:2px}
+.lab-panel{box-sizing:border-box;min-width:0;max-width:100%;overflow-x:hidden;color-scheme:dark;width:min(420px,calc(100vw - 16px));max-height:min(62vh,640px);overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid #485161;border-radius:12px;background:#10141b;color:#e8eaed;font:14px/1.3 system-ui,sans-serif}
+.lab-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.lab-panel-head h2{margin:0;font:600 15px/1.3 system-ui,sans-serif;color:#ffb020}
+.lab-panel-list{display:flex;flex-direction:column;gap:6px}
+.lab-rowbtn{width:100%;text-align:left}
+@media (max-width:600px){.lab-root{left:8px}.lab-panel{width:100%}}
+.lab-status{max-width:min(420px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;background:#10141b;border:1px solid #485161;color:#e8eaed;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.lab-status:empty{display:none}
+.lab-hit{position:fixed;z-index:2147482999;pointer-events:none;border:2px solid #ffb020;background:rgba(255,176,32,.16);border-radius:4px;box-sizing:border-box}
+.lab-dialog{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:12px;border:1px solid #ffb020;border-radius:12px;background:#10141b;color:#e8eaed;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.lab-dialog h2{margin:0 0 6px;font:600 15px/1.3 system-ui,sans-serif;color:#ffb020}
+.lab-dialog code{display:block;margin:0 0 8px;padding:6px 8px;border-radius:6px;background:#161b24;color:#b4bac4;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;max-height:4.6em;overflow:auto}
+.lab-dialog textarea{display:block;width:100%;box-sizing:border-box;min-height:96px;padding:8px;border:1px solid #485161;border-radius:8px;background:#0b0e13;color:#e8eaed;font:16px/1.4 system-ui,sans-serif;resize:vertical}
+.lab-row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+.lab-btn{min-width:44px;min-height:44px;padding:0 16px;border:1px solid #485161;border-radius:8px;background:#161b24;color:#e8eaed;font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+.lab-btn.lab-go{border-color:#ffb020;color:#ffb020}
+.lab-picking,.lab-picking *{cursor:crosshair!important}
+.lab-pick-on,.lab-pick-on *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+/* the note box: named-move chips, the drawn mark, the steer box and the status list (lab-ext.js) */
+.lab-sub{margin:0 0 8px;color:#b4bac4;font-size:13px}
+.lab-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.lab-chipbtn{min-height:44px;padding:0 14px;border:1px solid #485161;border-radius:22px;background:#161b24;color:#e8eaed;font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+.lab-chipbtn[aria-pressed="true"]{border-color:#ffb020;background:#2a2110;color:#ffb020}
+.lab-chipbtn:focus-visible,.lab-toolbtn:focus-visible{outline:2px solid #ffb020;outline-offset:2px}
+.lab-tools{justify-content:flex-start;flex-wrap:wrap;margin:8px 0 0}
+.lab-toolbtn[aria-pressed="true"]{border-color:#ffb020;color:#ffb020;background:#2a2110}
+.lab-dialog{max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
+.lab-dialog>.lab-row:last-child{position:sticky;bottom:0;padding-top:8px;background:#10141b}
+.lab-draw{position:fixed;left:0;top:0;z-index:2147482998;touch-action:none;cursor:crosshair;background:transparent}
+.lab-drawbar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483002;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:10px;border:1px solid #ffb020;border-radius:12px;background:#10141b;color:#e8eaed;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.lab-drawhint{flex:1 1 100%;font-weight:600;color:#ffb020}
+.lab-drawcount{flex:1 1 auto;color:#b4bac4;font-size:13px}
+.lab-sheet{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-sizing:border-box;display:flex;flex-direction:column;padding:12px;border:1px solid #ffb020;border-radius:12px;background:#10141b;color:#e8eaed;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.lab-sheethead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.lab-sheethead h2{flex:1 1 100%;margin:0;font:600 15px/1.3 system-ui,sans-serif;color:#ffb020}
+.lab-list{overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.lab-item{padding:8px 10px;border:1px solid #485161;border-radius:8px;background:#161b24}
+.lab-itemtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 4px}
+.lab-itemkind{color:#b4bac4;font-size:12px}
+.lab-itemwhen{margin-left:auto;color:#8b94a1;font-size:12px}
+.lab-itemtext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.lab-itemmeta{margin-top:4px;color:#b4bac4;font-size:12px;overflow-wrap:anywhere}
+.lab-itemproblem{margin-top:6px;padding:6px 8px;border-radius:6px;background:#3a1216;border:1px solid #ff6b6b;color:#ffd0d0;font-size:13px;overflow-wrap:anywhere}
+.lab-stchip{display:inline-block;padding:3px 10px;border-radius:12px;border:1px solid #485161;font:600 12px/1.4 system-ui,sans-serif;background:#10141b;color:#e8eaed}
+.lab-st-queued{border-color:#ffb020;color:#ffb020}
+.lab-st-in-round{border-color:#6cb6ff;color:#6cb6ff}
+.lab-st-staged{border-color:#b794f6;color:#d3bcff}
+.lab-st-applied{border-color:#5fd38d;color:#5fd38d}
+.lab-st-declined,.lab-st-left-out{border-color:#ff6b6b;color:#ff9b9b}

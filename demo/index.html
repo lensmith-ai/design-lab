@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Lab demo page</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1d2330; --muted: #556070; --ground: #fbfaf7; --card: #ffffff; --line: #d9dde3; --accent: #2457c5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8eaed; --muted: #a6aebb; --ground: #11151c; --card: #181d26; --line: #303846; --accent: #7aa7ff; }
+  }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+  header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { padding-top: 40px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 24px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 1.1rem; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); }
+  .button { display: inline-block; padding: 10px 18px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }
+  footer { color: var(--muted); font-size: 14px; padding-top: 32px; padding-bottom: 48px; }
+</style>
+<script src="/design-lab/panel/lab-loader.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>A page to practise on</h1>
+  <p class="lede">Open this page with <code>?lab=1</code> at the end of its address. Then Alt-click any part of it on a computer, or press and hold it on a touch screen, and leave a note.</p>
+  <a class="button" href="#plans">See the plans</a>
+</header>
+<main>
+  <section class="cards" id="plans" aria-label="Plans">
+    <article class="card"><h2>Small</h2><p>One page, one person, a few notes a day.</p></article>
+    <article class="card"><h2>Medium</h2><p>A handful of pages and a weekly round of changes.</p></article>
+    <article class="card"><h2>Large</h2><p>A whole site, tuned one note at a time.</p></article>
+  </section>
+  <details>
+    <summary>What happens to a note</summary>
+    <p>Each note becomes one line in a queue file. A script turns the queue into one brief for your coding agent.</p>
+  </details>
+</main>
+<footer>This page is part of the Design Lab repository. Replace it with your own pages.</footer>
+</body>
+</html>
