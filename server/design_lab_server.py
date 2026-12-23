@@ -452,11 +452,14 @@ def new_id(cfg: Config) -> str:
     return '%s-%s' % (utc_stamp(cfg.clock()), secrets.token_hex(3))
 
 
-def ensure_data(cfg: Config):
+def ensure_data(cfg: Config, count_files: bool = True):
+    """The data folder is the real folder, with room. count_files=False is for the second look at the end of a note: the note's own
+    picture is in the folder by then, and counting it would lose a note that was let in at the door."""
     if os.path.islink(cfg.data) or not os.path.isdir(cfg.data) or os.path.realpath(cfg.data) != str(cfg.data):
         raise Refusal(500, 'the data folder is not its real path')
-    if len(os.listdir(cfg.data)) >= cfg.file_cap:
-        raise Refusal(507, 'the data folder is full')
+    if count_files and len(os.listdir(cfg.data)) >= cfg.file_cap:
+        raise Refusal(507, 'the data folder is full (%d entries: the queue files, the drafts folder and one picture per note). Move the '
+                      'pictures of finished notes into another folder, then send the note again.' % cfg.file_cap)
     try:
         size = os.lstat(cfg.data / 'queue.jsonl').st_size
     except OSError:
@@ -531,7 +534,7 @@ def store_note(cfg: Config, data: dict) -> dict:
     png = cfg.data / (rid + '.png')
     shot, note = take_picture(cfg, data, png)
     with cfg.write_lock:
-        ensure_data(cfg)
+        ensure_data(cfg, count_files=False)
         line = dict(data, v=1, id=rid, received_utc=utc_stamp(cfg.clock()), picture=(png.name if shot == 'ok' else None), picture_status=shot)
         if note:
             line['picture_note'] = note
