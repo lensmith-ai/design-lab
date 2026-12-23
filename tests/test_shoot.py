@@ -62,6 +62,13 @@ class JobChecks(unittest.TestCase):
             self.assertEqual((r.returncode, res['ok']), (1, False), over)
             self.assertNotIn('Playwright', res['detail'], 'the job is refused before Playwright is even looked for: %s' % over)
 
+    def test_s4_the_job_check_takes_the_same_ordinary_characters_in_a_page_address(self):
+        for name in ('plan(1).html', "it's.html", 'a+b.html', 'q&a=1;x.html', 'me@home,1.html', 'what!.html', 'a$b*c.html', 'a:b.html'):
+            (self.site / name).write_text('<h1>x</h1>')
+            r = subprocess.run([NODE, str(SHOOT), json.dumps(self.job(pagePath='/' + name))], capture_output=True, text=True, timeout=60)
+            res = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertNotIn(res['detail'], ('page path refused', 'the page is not an HTML file in the site folder'), name)
+
     def test_resolve_file_stays_inside_the_folder(self):
         root = self.site
         (root / 'a').mkdir()

@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import NODE, REPO, ServerCase, dls, note
+from helpers import NODE, PAGE, REPO, ServerCase, dls, note
 
 NAME = re.compile(r'^(queue\.jsonl|\d{8}T\d{6}Z-[0-9a-f]{6}\.png)$')
 
@@ -142,6 +142,17 @@ class Rule2OneOrigin(ServerCase):
         self.assertEqual((st, h.get('Location')), (301, '/sub/'))
         st, b, _h = self.request('GET', '/sub/', headers=self.headers(api=False, token=False, origin=False))
         self.assertEqual((st, b), (200, b'sub page'))
+
+    def test_s3_a_folder_address_keeps_its_query_through_the_redirect(self):
+        (self.site / 'sub').mkdir()
+        (self.site / 'sub' / 'index.html').write_text('sub page')
+        hd = self.headers(api=False, token=False, origin=False)
+        self.assertEqual(self.request('GET', '/sub?lab=1', headers=hd)[2].get('Location'), '/sub/?lab=1')
+        self.assertEqual(self.request('GET', '/sub?a=1&b=%20x', headers=hd)[2].get('Location'), '/sub/?a=1&b=%20x')
+        self.assertEqual(self.request('GET', '/sub?', headers=hd)[2].get('Location'), '/sub/')
+        # a query with anything but plain URL characters is dropped, never copied into a header
+        self.assertEqual(self.request('GET', '/sub?x=<b>"y"', headers=hd)[2].get('Location'), '/sub/')
+        self.assertEqual(self.request('HEAD', '/sub?lab=1', headers=hd)[2].get('Location'), '/sub/?lab=1')
 
     def test_rule2_only_the_five_panel_files_are_served_from_the_panel_folder(self):
         for p in ('/design-lab/panel/../server/design_lab_server.py', '/design-lab/panel/x.js', '/design-lab/panel/', '/design-lab/server/shoot.mjs',
@@ -693,6 +704,19 @@ class NoteShape(ServerCase):
         st, body = self.post(note())
         self.assertEqual((st, body['picture'], body['picture_note']), (200, 'ok', 'fallback: element hidden (display none on div#x)'))
         self.assertEqual(self.queue()[0]['picture_note'], body['picture_note'])
+
+    def test_s4_ordinary_characters_in_a_page_address_are_accepted_and_traversal_still_is_not(self):
+        names = ['plan(1).html', "it's.html", 'a+b.html', 'q&a=1;x.html', 'me@home,1.html', 'what!.html', 'a$b*c.html', 'a:b.html']
+        for name in names:
+            (self.site / name).write_text(PAGE)
+            self.jobs.clear()
+            self.cfg.limiter_shots.events.clear()   # six pictures a minute is a limit of its own
+            st, body = self.post(note(url='/' + name))
+            self.assertEqual((st, body.get('picture')), (200, 'ok'), (name, body))
+            self.assertEqual(self.jobs[0]['pagePath'], '/' + name)
+        # the same names as a browser writes them in location.pathname: unescaped
+        for bad in ('/a/../b.html', '/a//b.html', '/a\\b.html', '/a b.html', '/<x>.html', '/a?b.html', '/a#b.html', '/%2e%2e/x', 'plan(1).html', '//evil.example/x'):
+            self.assertEqual(self.post(note(url=bad))[0], 422, bad)
 
     def test_moves_and_marks_are_checked(self):
         for moves in (['louder'], ['bolder', 'bolder'], 'bolder', [1], list(dls.MOVES) + ['simpler']):

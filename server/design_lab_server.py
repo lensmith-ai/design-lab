@@ -82,7 +82,8 @@ NOT_INSTALLED = ('Node.js is not installed', 'Playwright is not installed')
 # and the README has a section of exactly this name.
 SANDBOX_REASON = 'the browser sandbox could not start, see README "If the browser sandbox cannot start"'
 
-URL_PATH = re.compile(r'/[A-Za-z0-9._~/%-]{0,300}')
+URL_PATH = re.compile(r"/[A-Za-z0-9._~/%+()@,!'&=:;$*-]{0,300}")   # what location.pathname holds: browsers leave these unescaped
+REDIRECT_QUERY = re.compile(r"[A-Za-z0-9._~/%+()@,!'&=:;$*?-]{1,300}")
 SELECTOR = re.compile(r'[^\x00-\x1f\x7f]{1,300}')
 PUBLIC_ORIGIN = re.compile(r'(https?)://([A-Za-z0-9.-]{1,253})(?::([0-9]{1,5}))?')
 THEMES = ('dark', 'light')
@@ -701,7 +702,8 @@ def make_handler(cfg: Config):
                 if f is None:
                     raise Refusal(404, 'not found')
                 if URL_PATH.fullmatch(path) and os.path.isdir(os.path.join(str(cfg.site), *[s for s in unquote(path).split('/') if s])) and not path.endswith('/'):
-                    return self.send_bytes(301, b'', 'text/plain', head_only, extra={'Location': path + '/'})
+                    keep = '?' + parts.query if REDIRECT_QUERY.fullmatch(parts.query) else ''   # ?lab=1 must survive the slash
+                    return self.send_bytes(301, b'', 'text/plain', head_only, extra={'Location': path + '/' + keep})
                 return self.serve_file(f, head_only)
             except Refusal as r:
                 self.refuse(r)

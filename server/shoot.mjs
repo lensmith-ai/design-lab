@@ -31,7 +31,7 @@ if (typeof origin !== 'string' || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin
 if (sandbox !== true && sandbox !== false) done(false, 'sandbox must be true or false');
 if (typeof siteRoot !== 'string' || !path.isAbsolute(siteRoot)) done(false, 'siteRoot must be absolute');
 if (typeof out !== 'string' || !path.isAbsolute(out) || !out.endsWith('.png')) done(false, 'out must be an absolute .png path');
-if (typeof pagePath !== 'string' || !/^\/[A-Za-z0-9._~\/%-]{0,300}$/.test(pagePath)) done(false, 'page path refused');
+if (typeof pagePath !== 'string' || !/^\/[A-Za-z0-9._~\/%+()@,!'&=:;$*-]{0,300}$/.test(pagePath)) done(false, 'page path refused');
 const pageFile = resolveFile(siteRoot, pagePath);
 if (!pageFile || !/\.html?$/i.test(pageFile)) done(false, 'the page is not an HTML file in the site folder');
 if (selector !== null && selector !== undefined && (typeof selector !== 'string' || selector.includes('>>') || selector.length > 300)) done(false, 'selector refused');
