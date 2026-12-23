@@ -88,6 +88,15 @@
     return out;
   }
 
+  /* True when a drawn point lies outside what a note can record (0 to coordMax document pixels). The panel says so instead of
+   * moving the point to the edge, which would put the mark on the wrong place. */
+  function marksOutOfRange(strokes) {
+    var lim = MARK_LIMITS.coordMax;
+    return (strokes || []).some(function (s) {
+      return (s || []).some(function (p) { return p && isFinite(p[0]) && isFinite(p[1]) && (p[0] < 0 || p[1] < 0 || p[0] > lim || p[1] > lim); });
+    });
+  }
+
   /* Strokes drawn by a person (document pixels) -> the shape the server accepts: at most 10 strokes, 120 points each, 600 in all.
    * A single tap becomes a dot (two equal points). */
   function normalizeMarks(strokes) {
@@ -103,6 +112,6 @@
 
   return {
     MOVES: MOVES, MARK_LIMITS: MARK_LIMITS, effectiveTheme: effectiveTheme, themeSetByPage: themeSetByPage, selectorFor: selectorFor,
-    simplifyStroke: simplifyStroke, normalizeMarks: normalizeMarks
+    simplifyStroke: simplifyStroke, normalizeMarks: normalizeMarks, marksOutOfRange: marksOutOfRange
   };
 });

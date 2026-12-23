@@ -96,6 +96,7 @@
         var d = onDone; onDone = null; if (d) d(Core.normalizeMarks(strokes).length, strokes.length);
       },
       marks: function () { return Core.normalizeMarks(strokes); },
+      outOfRange: function () { return Core.marksOutOfRange(strokes); },
       destroy: function () {
         if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
         if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
@@ -166,6 +167,7 @@
     send.addEventListener('click', function () {
       var text = ta.value.replace(/^\s+|\s+$/g, '');
       var marks = marker.marks();
+      if (marker.outOfRange()) { ctx.say('A mark goes below ' + Core.MARK_LIMITS.coordMax + ' px on the page, further than a note can record. Nothing was sent: redraw the mark higher up.'); return; }
       if (!text && !chosen.length && !marks.length) { ctx.say('Write a few words, pick a named move or draw a mark first.'); ta.focus(); return; }
       var body = JSON.parse(JSON.stringify(opts.base));
       body.kind = opts.kind; body.text = text;

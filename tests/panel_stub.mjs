@@ -126,20 +126,24 @@ const scenarios = {
     }
     return out;
   },
-  async mark_below_the_limit() {
-    const srv = fakeServer();
-    const app = boot({ fetchImpl: srv.fetch, scrollY: 24990 });
-    app.ext.openSteer();
-    const box = app.body.all().find((n) => n.className === 'lab-dialog');
-    box.find((n) => n.tagName === 'TEXTAREA').value = 'calmer';
-    click(box, 'lab-toolbtn');
-    const canvas = app.body.all().find((n) => n.tagName === 'CANVAS');
-    canvas.fire('pointerdown', { clientX: 100, clientY: 100 });   // document y 25090: past the 20000 px a note can record
-    canvas.fire('pointermove', { clientX: 200, clientY: 150, getCoalescedEvents: () => [] });
-    canvas.fire('pointerup', {});
-    app.body.byClass('lab-drawbar').find((n) => n.textContent === 'Done').fire('click');
-    click(box, 'lab-go'); await tick();
-    return { sent: srv.bodies.length, message: app.status() };
+  async mark_position() {
+    const out = {};
+    for (const [name, scrollY] of [['low', 24990], ['ok', 100]]) {
+      const srv = fakeServer();
+      const app = boot({ fetchImpl: srv.fetch, scrollY });
+      app.ext.openSteer();
+      const box = app.body.all().find((n) => n.className === 'lab-dialog');
+      box.find((n) => n.tagName === 'TEXTAREA').value = 'calmer';
+      click(box, 'lab-toolbtn');
+      const canvas = app.body.all().find((n) => n.tagName === 'CANVAS');
+      canvas.fire('pointerdown', { clientX: 100, clientY: 100 });   // document y = scrollY + 100
+      canvas.fire('pointermove', { clientX: 200, clientY: 150, getCoalescedEvents: () => [] });
+      canvas.fire('pointerup', {});
+      app.body.byClass('lab-drawbar').find((n) => n.textContent === 'Done').fire('click');
+      click(box, 'lab-go'); await tick();
+      out[name] = { sent: srv.bodies.length, strokes: srv.bodies[0] ? srv.bodies[0].marks.strokes : null, message: app.status() };
+    }
+    return out;
   },
 };
 
