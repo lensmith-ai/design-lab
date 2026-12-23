@@ -73,7 +73,14 @@
     }
     return tokenP;
   }
-  function request(method, path, body) {
+  /* A 403 can mean the server was restarted: its secret is new and the cached one is stale. Ask again and try once more. */
+  function request(method, path, body, again) {
+    return requestOnce(method, path, body).then(function (res) {
+      if (res.status === 403 && !again) { tokenP = null; return request(method, path, body, true); }
+      return res;
+    });
+  }
+  function requestOnce(method, path, body) {
     return token().then(function (t) {
       var h = { 'X-Design-Lab': '1', 'X-Design-Lab-Token': t };
       var init = { method: method, credentials: 'same-origin', cache: 'no-store', headers: h };

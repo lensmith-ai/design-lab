@@ -83,6 +83,12 @@ class PanelRunInNode(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout.strip().splitlines()[-1])
 
+    def test_s2_a_restarted_server_does_not_break_an_open_page(self):
+        got = self.scenario('session_after_restart')
+        self.assertTrue(got['first'].startswith('Sent.'), got)
+        self.assertTrue(got['second'].startswith('Sent. Status: queued.'), 'asked for a new secret and sent again: %s' % got['second'])
+        self.assertEqual((got['sessions'], got['stored']), (2, 2))
+
     def test_m2_a_comment_sends_its_scroll_position_and_says_when_the_picture_is_approximate(self):
         got = self.scenario('comment_body_and_message')
         self.assertEqual(got['body']['scroll_y'], 1234)
