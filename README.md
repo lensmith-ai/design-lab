@@ -99,8 +99,14 @@ A note is `queued` when it arrives and `in a round` after `confirm`. You then se
 
 - One computer. The server listens on 127.0.0.1 only, so a phone cannot reach it. To use a real phone you need your own https address with a login in front of the server (below).
 - Use a private copy of your pages: while it runs, any program on your computer can read every file in `--site` except hidden ones.
-- The picture step opens your page in Chromium, and your page's own scripts run there. All network access is blocked, and Chromium's sandbox is on. If the sandbox cannot start, the note is kept without a picture and says so (next section).
+- The picture step opens your page in Chromium, and your page's own scripts run there. To keep those scripts off the network, the picture step cancels every request that is not for a file of your site folder, makes other host names unresolvable, points the browser's proxy at a closed port and blocks service workers. That is a set of specific controls, not a guarantee against a fault in the browser, so use pages you trust. Chromium's sandbox is on. If the sandbox cannot start, the note is kept without a picture and says so (next section).
 - Control and invisible characters in a note are removed, on the way in and again on the way out. Emoji joined with a zero-width joiner fall apart into their pieces. `server/lab_text.py` has the rule.
+- A note records the page's address as its path only, without `?query` or `#fragment`: a note on `/#/settings` is filed and pictured as `/`. This also keeps query strings, which can hold tokens, out of the queue. Pages that change by query or fragment need their own file to be told apart.
+- "My notes and their status" shows the newest 40 notes and says how many there are in all; the older ones stay in `queue.jsonl`. `lab_brief.py status --limit N` shows more.
+- The data folder holds at most 2,000 entries: the queue files, the drafts folder and one picture per note. Then a note is refused with a message that says what to move (the pictures of finished notes).
+- A drawn mark can have up to 10 strokes of 120 points and 600 points in all, and reach 20,000 pixels down and across the page. The panel says how many strokes did not fit; a mark that goes past 20,000 pixels is not sent and the panel asks you to redraw it higher up.
+- A picture is taken for windows up to 2000 x 3000 pixels, at a pixel ratio of up to 3 (a sharper screen is pictured at 3). A larger window gives a note without a picture, and says so; the note is kept as it is.
+- When the part cannot be shown (for example it is in a tab nothing opens), the picture is approximate: the page at the scroll position of the note with the pressed spot outlined. The panel and the brief say so.
 - Linux is tested (Ubuntu 24.04). macOS is not tested. Windows is not supported: the server uses `O_NOFOLLOW`, which Windows lacks.
 
 ## If the browser sandbox cannot start

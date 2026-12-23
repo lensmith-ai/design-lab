@@ -45,6 +45,24 @@ class Rule7PanelWritesNoMarkup(unittest.TestCase):
         self.assertIn('device toolbar', readme, 'how to try press and hold without a phone')
         self.assertIn('To use a real phone you need your own https address with a login in front of the server', readme)
 
+    def test_readme_line_102_names_the_network_controls_not_an_absolute_guarantee(self):
+        readme = (REPO / 'README.md').read_text()
+        self.assertNotIn('All network access is blocked', readme)
+        for control in ('cancels every request that is not for a file of your site folder', 'other host names unresolvable', 'a closed port', 'blocks service workers', 'not a guarantee'):
+            self.assertIn(control, readme)
+        shoot = (REPO / 'server' / 'shoot.mjs').read_text()
+        for real in ("route('**/*'", 'MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:9', "serviceWorkers: 'block'"):
+            self.assertIn(real, shoot, 'the README names what the picture step really does')
+
+    def test_n1_n3_n4_n5_the_limits_are_explained_in_the_readme(self):
+        readme = (REPO / 'README.md').read_text()
+        limits = readme[readme.index('## Limits'):readme.index('## If the browser sandbox cannot start')]
+        for words in ('without `?query` or `#fragment`', '`/#/settings` is filed and pictured as `/`', 'newest 40 notes and says how many there are in all',
+                      'at most 2,000 entries', '10 strokes of 120 points and 600 points in all', '20,000 pixels', 'up to 2000 x 3000 pixels',
+                      'pictured at 3', 'the picture is approximate'):
+            self.assertIn(words, limits)
+        self.assertIn('Chromium\'s sandbox is on', limits)
+
     def test_the_demo_page_says_touch_screen_not_phone(self):
         demo = (REPO / 'demo' / 'index.html').read_text()
         self.assertIn('press and hold it on a touch screen', demo)
