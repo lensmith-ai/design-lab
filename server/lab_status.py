@@ -149,4 +149,7 @@ def _build(data: Path, limit: int) -> dict:
             item['note'] = (item['note'] + ' ' if item['note'] else '') + 'No picture (%s).' % clean(shot[len('skipped:'):], 100).rstrip('.')
         items.append(item)
     items.reverse()
-    return {'items': items[:max(0, limit)], 'note': note}
+    shown = items[:max(0, limit)]
+    if len(shown) < len(items):   # the list is the newest notes only: say so, and where the rest is
+        note = (note + ' ' if note else '') + 'Showing the newest %d of %d notes. The older ones are in queue.jsonl in the data folder.' % (len(shown), len(items))
+    return {'items': shown, 'note': note, 'total': len(items)}

@@ -85,6 +85,19 @@ class StatusList(ServerCase):
         for q in ('?limit=x', '?limit=101', '?limit=-1', '?bogus=1', '?limit=1&limit=2'):
             self.assertEqual(self.get('/design-lab/status' + q)[0], 422, q)
 
+    def test_n1_a_list_cut_to_the_newest_notes_says_so(self):
+        self.write('queue.jsonl', [row(i) for i in range(1, 46)])
+        items, body = self.status('?limit=40')
+        self.assertEqual((len(items), body['total']), (40, 45))
+        self.assertIn('Showing the newest 40 of 45 notes', body['note'])
+        self.assertIn('queue.jsonl', body['note'])
+        items, body = self.status('?limit=100')
+        self.assertEqual((len(items), body['note']), (45, ''), 'nothing is cut: nothing to say')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            lab_brief.main(['status', '--data', str(self.data), '--limit', '3'])
+        self.assertIn('Showing the newest 3 of 45 notes', out.getvalue())
+
     def test_the_status_never_writes(self):
         self.write('queue.jsonl', [row(1)])
         before = sorted((p.name, p.stat().st_mtime_ns) for p in self.data.glob('*'))
