@@ -58,7 +58,7 @@ class Rule7PanelWritesNoMarkup(unittest.TestCase):
         readme = (REPO / 'README.md').read_text()
         limits = readme[readme.index('## Limits'):readme.index('## If the browser sandbox cannot start')]
         for words in ('without `?query` or `#fragment`', '`/#/settings` is filed and pictured as `/`', 'newest 40 notes and says how many there are in all',
-                      'at most 2,000 entries', '10 strokes of 120 points and 600 points in all', '20,000 pixels', 'up to 2000 x 3000 pixels',
+                      'at most 2,000 entries', 'even when several notes arrive at once', 'kept without a picture and says so', 'refused before anything is written', '10 strokes of 120 points and 600 points in all', '20,000 pixels', 'up to 2000 x 3000 pixels',
                       'pictured at 3', 'the picture is approximate'):
             self.assertIn(words, limits)
         self.assertIn('Chromium\'s sandbox is on', limits)

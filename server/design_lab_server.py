@@ -382,6 +382,7 @@ class Config:
     limiter_shots: Limiter = field(init=False)
     shot_lock: threading.Lock = field(default_factory=threading.Lock)
     write_lock: threading.Lock = field(default_factory=threading.Lock)
+    pictures_reserved: int = 0           # picture slots promised to notes still being filed (changed only under write_lock)
 
     def __post_init__(self):
         self.site, self.data = Path(os.path.realpath(self.site)), Path(os.path.abspath(self.data))
@@ -452,14 +453,10 @@ def new_id(cfg: Config) -> str:
     return '%s-%s' % (utc_stamp(cfg.clock()), secrets.token_hex(3))
 
 
-def ensure_data(cfg: Config, count_files: bool = True):
-    """The data folder is the real folder, with room. count_files=False is for the second look at the end of a note: the note's own
-    picture is in the folder by then, and counting it would lose a note that was let in at the door."""
+def ensure_data(cfg: Config):
+    """The data folder is the real folder, and the queue has room."""
     if os.path.islink(cfg.data) or not os.path.isdir(cfg.data) or os.path.realpath(cfg.data) != str(cfg.data):
         raise Refusal(500, 'the data folder is not its real path')
-    if count_files and len(os.listdir(cfg.data)) >= cfg.file_cap:
-        raise Refusal(507, 'the data folder is full (%d entries: the queue files, the drafts folder and one picture per note). Move the '
-                      'pictures of finished notes into another folder, then send the note again.' % cfg.file_cap)
     try:
         size = os.lstat(cfg.data / 'queue.jsonl').st_size
     except OSError:
@@ -467,6 +464,23 @@ def ensure_data(cfg: Config, count_files: bool = True):
     if size >= cfg.max_queue:
         raise Refusal(507, 'the queue is full (%d MB). Move queue.jsonl, rounds.jsonl and status.jsonl from the data folder into '
                       'another folder to start a new queue.' % (cfg.max_queue // (1024 * 1024)))
+
+
+def reserve_picture(cfg: Config) -> bool:
+    """Call with write_lock held. The data folder holds at most cfg.file_cap entries. Counted here: what is in the folder now, the
+    queue file when it does not exist yet (this note will make it), and the picture slots promised to notes still being filed.
+    -> True: one picture slot is now reserved (give it back with cfg.pictures_reserved -= 1). False: only the queue fits, so the
+    note is kept without a picture. Refusal 507, before anything is written, when not even the queue file fits."""
+    n = len(os.listdir(cfg.data))
+    queue_missing = not os.path.lexists(cfg.data / 'queue.jsonl')
+    room = cfg.file_cap - n - cfg.pictures_reserved
+    if queue_missing and room < 1:
+        raise Refusal(507, 'the data folder is full (%d entries: the queue files, the drafts folder and one picture per note). Move the '
+                      'pictures of finished notes into another folder, then send the note again.' % cfg.file_cap)
+    if room - (1 if queue_missing else 0) < 1:
+        return False
+    cfg.pictures_reserved += 1
+    return True
 
 
 def append_queue(cfg: Config, entry: dict):
@@ -530,15 +544,27 @@ def take_picture(cfg: Config, data: dict, png: Path) -> tuple:
 def store_note(cfg: Config, data: dict) -> dict:
     with cfg.write_lock:
         ensure_data(cfg)
+        reserved = reserve_picture(cfg)
         rid = new_id(cfg)
     png = cfg.data / (rid + '.png')
-    shot, note = take_picture(cfg, data, png)
-    with cfg.write_lock:
-        ensure_data(cfg, count_files=False)
-        line = dict(data, v=1, id=rid, received_utc=utc_stamp(cfg.clock()), picture=(png.name if shot == 'ok' else None), picture_status=shot)
-        if note:
-            line['picture_note'] = note
-        append_queue(cfg, line)
+    try:
+        if reserved:
+            shot, note = take_picture(cfg, data, png)
+        else:
+            shot, note = 'skipped: no room for a picture in the data folder', None
+        with cfg.write_lock:
+            ensure_data(cfg)
+            line = dict(data, v=1, id=rid, received_utc=utc_stamp(cfg.clock()), picture=(png.name if shot == 'ok' else None), picture_status=shot)
+            if note:
+                line['picture_note'] = note
+            append_queue(cfg, line)
+            if reserved:   # the picture (if any) is in the folder now, so it counts as a file and no longer as a promise
+                cfg.pictures_reserved -= 1
+                reserved = False
+    finally:
+        if reserved:
+            with cfg.write_lock:
+                cfg.pictures_reserved -= 1
     return {'id': rid, 'picture': shot, **({'picture_note': note} if note else {})}
 
 

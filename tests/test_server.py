@@ -332,7 +332,10 @@ class Rule4OnlyTheDataFolder(ServerCase):
         (self.data / 'b').write_text('x')
         self.assertEqual(self.post(note())[0], 507)
 
-    def test_n3_the_cap_says_what_it_is_and_never_loses_a_note_that_was_let_in(self):
+    def entries(self):
+        return sorted(p.name for p in self.data.iterdir())
+
+    def test_n3_the_cap_says_what_it_is(self):
         self.cfg.file_cap = 2
         (self.data / 'a').write_text('x')
         (self.data / 'b').write_text('x')
@@ -340,15 +343,79 @@ class Rule4OnlyTheDataFolder(ServerCase):
         self.assertEqual(st, 507)
         self.assertIn('2 entries', body['error'])
         self.assertIn('Move the pictures of finished notes', body['error'])
-        (self.data / 'a').unlink()
-        (self.data / 'b').unlink()
-        # one place left: the note passes the door, its picture then fills the folder, and the note must still be filed
+
+    def test_r2_m2_fresh_folder_where_only_the_queue_fits_keeps_the_text_without_a_picture(self):
         self.cfg.file_cap = 1
         st, body = self.post(note())
-        self.assertEqual((st, body['picture']), (200, 'ok'), body)
+        self.assertEqual(st, 200, body)
+        self.assertEqual(body['picture'], 'skipped: no room for a picture in the data folder')
+        self.assertEqual(self.entries(), ['queue.jsonl'], 'the bound holds: one entry, no picture')
+        self.assertEqual(self.jobs, [], 'no picture was even tried')
+        self.assertEqual(self.queue()[0]['picture'], None)
+        self.assertEqual(self.post(note())[0], 200, 'the queue exists: more text is kept')
+        self.assertEqual(self.entries(), ['queue.jsonl'])
+        self.assertEqual(len(self.queue()), 2)
+
+    def test_r2_m2_fresh_folder_where_nothing_fits_refuses_before_writing(self):
+        self.cfg.file_cap = 1
+        (self.data / 'a').write_text('x')
+        st, body = self.post(note())
+        self.assertEqual(st, 507)
+        self.assertEqual(self.entries(), ['a'], 'nothing was written: no queue, no picture')
+        self.assertEqual(self.jobs, [])
+
+    def test_r2_m2_fresh_folder_with_room_for_both_takes_the_picture(self):
+        self.cfg.file_cap = 2
+        st, body = self.post(note())
+        self.assertEqual((st, body['picture']), (200, 'ok'))
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_r2_m2_an_existing_queue_at_the_cap_keeps_the_text_without_a_picture(self):
+        (self.data / 'queue.jsonl').write_text('')
+        (self.data / 'other').write_text('x')
+        self.cfg.file_cap = 2
+        st, body = self.post(note())
+        self.assertEqual(st, 200, body)
+        self.assertTrue(body['picture'].startswith('skipped: no room'), body)
+        self.assertEqual(self.entries(), ['other', 'queue.jsonl'])
         self.assertEqual(len(self.queue()), 1)
-        self.assertTrue((self.data / (body['id'] + '.png')).is_file())
-        self.assertEqual(self.post(note())[0], 507, 'the next one is refused at the door')
+        # one place free: the picture takes it, and the next note has none
+        (self.data / 'other').unlink()
+        self.assertEqual(self.post(note())[1]['picture'], 'ok')
+        self.assertEqual(len(self.entries()), 2)
+        self.assertTrue(self.post(note())[1]['picture'].startswith('skipped: no room'))
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_r2_m2_simultaneous_notes_near_the_cap_never_pass_it(self):
+        import threading
+        self.cfg.file_cap = 2
+        entered, release = threading.Event(), threading.Event()
+
+        def slow(job, cfg):
+            entered.set()
+            release.wait(20)
+            Path(job['out']).write_bytes(b'\x89PNG fake')
+            return True, 'fake'
+        self.cfg.shooter = slow
+        results = {}
+
+        def send(name):
+            results[name] = self.post(note(text=name))
+        a = threading.Thread(target=send, args=('first',))
+        a.start()
+        self.assertTrue(entered.wait(10), 'the first picture is being taken')
+        b = threading.Thread(target=send, args=('second',))
+        b.start()
+        b.join(3)   # the second note has only the queue slot left: it must not wait for a picture it cannot have
+        release.set()
+        a.join(20)
+        b.join(20)
+        self.assertEqual({k: v[0] for k, v in results.items()}, {'first': 200, 'second': 200})
+        self.assertEqual(results['first'][1]['picture'], 'ok')
+        self.assertTrue(results['second'][1]['picture'].startswith('skipped: no room'), results['second'])
+        self.assertEqual(len(self.entries()), 2, self.entries())
+        self.assertEqual(sorted(q['text'] for q in self.queue()), ['first', 'second'])
+        self.assertEqual(self.cfg.pictures_reserved, 0, 'every promise is given back')
 
 
 class Rule5Limits(ServerCase):
