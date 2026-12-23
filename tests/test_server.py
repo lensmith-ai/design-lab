@@ -642,7 +642,8 @@ class NoteShape(ServerCase):
         self.assertEqual(self.post(note(v=True))[0], 422)
         self.assertEqual(self.post(note(v=1.0))[0], 422)
         self.assertEqual(self.post(note(kind='tokens'))[0], 422)
-        self.assertEqual(self.post(note(scroll_y=5))[0], 422, 'scroll_y belongs to a steer')
+        self.assertEqual(self.post(note(scroll_y=-5))[0], 422)
+        self.assertEqual(self.post(note(scroll_y='5'))[0], 422)
         self.assertEqual(self.post([1, 2])[0], 422)
 
     def test_text_is_capped_and_something_is_required(self):
@@ -676,6 +677,22 @@ class NoteShape(ServerCase):
             self.assertEqual((st, body['picture']), (200, 'ok'), dpr)
             self.assertEqual(self.jobs[0]['viewport'], {'w': 390, 'h': 844, 'dpr': 3})
             self.assertEqual(self.queue()[-1]['viewport']['dpr'], dpr)
+
+    def test_m2_a_comment_carries_the_scroll_position_its_box_was_measured_at(self):
+        st, body = self.post(note(scroll_y=1500, rect={'x': 10, 'y': 80, 'w': 200, 'h': 40}))
+        self.assertEqual(st, 200, body)
+        self.assertEqual(self.queue()[0]['scroll_y'], 1500)
+        self.assertEqual(self.jobs[0]['scrollY'], 1500, 'the picture step gets it, so the fallback outline can be put where it was')
+        self.assertEqual(self.post(note(scroll_y=100001))[0], 422)
+
+    def test_m2_the_fallback_note_is_kept_with_the_note_and_answered(self):
+        def shooter(job, cfg):
+            Path(job['out']).write_bytes(b'\x89PNG fake')
+            return True, 'fallback: element hidden (display none on div#x)'
+        self.cfg.shooter = shooter
+        st, body = self.post(note())
+        self.assertEqual((st, body['picture'], body['picture_note']), (200, 'ok', 'fallback: element hidden (display none on div#x)'))
+        self.assertEqual(self.queue()[0]['picture_note'], body['picture_note'])
 
     def test_moves_and_marks_are_checked(self):
         for moves in (['louder'], ['bolder', 'bolder'], 'bolder', [1], list(dls.MOVES) + ['simpler']):

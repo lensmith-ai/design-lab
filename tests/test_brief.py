@@ -171,6 +171,21 @@ class MarksAndPictures(Fixture):
         self.assertTrue(self.mark_line(b)[0].startswith('mark: drawn over the part above; the picture shows it; 2 stroke(s), from x 120'), b)
         self.assertIn('- Picture: %s' % (self.data / (r['id'] + '.png')), b)
 
+    def test_m2_an_approximate_picture_is_labelled_and_never_said_to_show_the_part_or_the_mark(self):
+        r = row(1, marks=self.MARK, picture_note='fallback: element hidden (display none on div#x)', scroll_y=900)
+        (self.data / (r['id'] + '.png')).write_bytes(b'png')
+        self.write([r])
+        self.draft()
+        b = self.brief()
+        self.assertNotIn('the picture shows it', b)
+        self.assertIn('picture: approximate', b)
+        self.assertIn('display none on div#x', b)
+        self.assertIn('scrolled to: 900 pixels from the top', b, 'the position the box was measured at')
+        self.assertTrue(self.mark_line(b)[0].startswith('mark: drawn over the part above; the picture is approximate and may not show it; 2 stroke(s)'), b)
+        self.assertIn('(approximate: see the picture line below)', b)
+        inside = b.split('```text')[1].split('```')[0]
+        self.assertIn('display none on div#x', inside, 'what came from the page sits inside the fence')
+
     def test_a_steer_gives_its_scroll_position_and_a_mark_on_the_page(self):
         self.write([row(1, kind='steer', selector=None, tag=None, scroll_y=640, marks=self.MARK, text='calmer')])
         self.draft()

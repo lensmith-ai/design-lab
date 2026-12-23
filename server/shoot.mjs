@@ -14,7 +14,7 @@
 // pixels), painted over the page in the same place before the picture.
 // A hidden part (in a tab panel that is not showing, or a closed <details>) is shown the way a person would: click the tab that
 // controls the panel (outermost first) or open the disclosure. If it stays hidden for 5 s, the answer is a viewport picture with
-// the pressed spot (job.rect, viewport pixels) outlined, and the detail "fallback: element hidden (reason)".
+// the pressed spot (job.rect, viewport pixels, measured at job.scrollY) outlined, and the detail "fallback: element hidden (reason)".
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -117,7 +117,8 @@ async function fallbackShot(page, r, file) {
       document.body.appendChild(d);
     }, r);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // the pressed spot was measured at the scroll position the person had: show the page there, not at the top
+  await page.evaluate((y) => window.scrollTo(0, y || 0), scrollY || 0);
   await page.screenshot({ path: file, timeout: SHOT_MS, animations: 'disabled' });
 }
 

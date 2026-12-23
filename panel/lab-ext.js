@@ -180,7 +180,8 @@
           var j = res.json || {};
           if (ctx.isOpen(box)) ctx.closeDialog();   // a slow answer must not close a newer box
           var p = String(j.picture || '');
-          var pic = p === 'ok' ? ' Picture taken.' : /^skipped: /.test(p) ? ' No picture (' + p.slice(9) + ').' : p ? ' The picture did not come out (' + p.replace(/^failed: /, '') + '); your words are saved.' : '';
+          var approx = j.picture_note ? ' It is approximate, not the part itself (' + String(j.picture_note).replace(/^fallback: /, '').slice(0, 90) + ').' : '';
+          var pic = p === 'ok' ? ' Picture taken.' + approx : /^skipped: /.test(p) ? ' No picture (' + p.slice(9) + ').' : p ? ' The picture did not come out (' + p.replace(/^failed: /, '') + '); your words are saved.' : '';
           ctx.say('Sent. Status: queued. Id ' + (j.id || '?') + '.' + pic);
           ext.refreshStatus();
           return;
@@ -218,6 +219,7 @@
         body.tag = target.tagName.toLowerCase();
         body.snippet = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
         body.rect = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+        body.scroll_y = Math.max(0, Math.round(window.pageYOffset || 0));   // the box above was measured here; the picture step scrolls back to it
       }
     });
     doc.body.appendChild(built.box);

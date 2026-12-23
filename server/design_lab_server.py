@@ -177,7 +177,7 @@ def check_note(body) -> dict:
     if kind not in KINDS:
         raise Refusal(422, 'note shape')
     allowed = {'v', 'kind', 'url', 'viewport', 'theme', 'text', 'moves', 'marks'}
-    allowed |= {'selector', 'tag', 'snippet', 'rect'} if kind == 'comment' else {'scroll_y'}
+    allowed |= {'selector', 'tag', 'snippet', 'rect', 'scroll_y'} if kind == 'comment' else {'scroll_y'}
     if set(body) - allowed or not is_v1(body.get('v')):
         raise Refusal(422, 'note shape')
     if body.get('theme') not in THEMES:
@@ -215,7 +215,7 @@ def check_note(body) -> dict:
             if not isinstance(rect, dict) or set(rect) != {'x', 'y', 'w', 'h'}:
                 raise Refusal(422, 'rect shape')
             out['rect'] = {k: int(num(rect[k], -100000, 100000, 'rect ' + k)) for k in ('x', 'y', 'w', 'h')}
-    elif body.get('scroll_y') is not None:
+    if body.get('scroll_y') is not None:   # where the page was scrolled to: a comment's rect is measured there
         out['scroll_y'] = int(num(body['scroll_y'], 0, 100000, 'scroll_y'))
     return out
 

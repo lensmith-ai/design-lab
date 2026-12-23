@@ -75,6 +75,22 @@ class CoreAgreesWithTheServer(unittest.TestCase):
         self.assertEqual(strokes[0], [[1, 3], [1, 3]], 'a tap becomes a dot')
 
 
+@unittest.skipUnless(NODE, 'Node.js is not installed')
+class PanelRunInNode(unittest.TestCase):
+    """The panel's scripts run against a stand-in page and server (tests/panel_stub.mjs): no browser is needed."""
+    def scenario(self, name):
+        r = subprocess.run([NODE, str(REPO / 'tests' / 'panel_stub.mjs'), name], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_m2_a_comment_sends_its_scroll_position_and_says_when_the_picture_is_approximate(self):
+        got = self.scenario('comment_body_and_message')
+        self.assertEqual(got['body']['scroll_y'], 1234)
+        self.assertEqual(got['body']['kind'], 'comment')
+        self.assertIn('Picture taken.', got['message'])
+        self.assertIn('approximate, not the part itself (element hidden (display none on div#x))', got['message'])
+
+
 def free_port():
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
