@@ -56,7 +56,9 @@
 
   function payloadBase() {
     var vp = { w: window.innerWidth, h: window.innerHeight, dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100 };
-    return { v: 1, url: window.location.pathname, viewport: vp, theme: Core.effectiveTheme(doc) };
+    var base = { v: 1, url: window.location.pathname, viewport: vp, theme: Core.effectiveTheme(doc) };
+    if (Core.themeSetByPage(doc)) base.theme_set_by_page = true;   // the picture then sets data-theme too
+    return base;
   }
 
   /* ---- talking to the server: the secret for this run comes from /design-lab/session, which answers only this server's own pages */

@@ -69,6 +69,10 @@ class CoreAgreesWithTheServer(unittest.TestCase):
         self.assertEqual(tuple(self.core('C.MOVES')), dls.MOVES)
         self.assertEqual(self.core('C.MARK_LIMITS'), {'strokes': dls.MARK_STROKES, 'points': dls.MARK_POINTS, 'total': dls.MARK_TOTAL, 'coordMax': dls.MARK_COORD})
 
+    def test_s5_themeSetByPage_reads_the_attribute(self):
+        doc = lambda v: '{documentElement:{getAttribute:()=>%s}}' % json.dumps(v)
+        self.assertEqual([self.core('C.themeSetByPage(%s)' % doc(v)) for v in ('dark', 'light', 'sepia', None, '')], [True, True, False, False, False])
+
     def test_any_drawing_the_panel_sends_is_one_the_server_accepts(self):
         strokes = self.core('C.normalizeMarks([[[1.4,2.6]], [[-5,-5],[30000,30000]]].concat(Array.from({length:12},(_, s)=>Array.from({length:400},(_, i)=>[i*3+s, i*2.5]))))')
         self.assertEqual(dls.check_marks({'space': 'document', 'strokes': strokes})['strokes'], strokes)
@@ -82,6 +86,13 @@ class PanelRunInNode(unittest.TestCase):
         r = subprocess.run([NODE, str(REPO / 'tests' / 'panel_stub.mjs'), name], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_s5_a_theme_the_page_sets_itself_is_sent_as_such(self):
+        got = self.scenario('theme_payload')
+        self.assertEqual(got['dark'], {'theme': 'dark', 'set': True})
+        self.assertEqual(got['light'], {'theme': 'light', 'set': True})
+        self.assertEqual(got['null'].get('set'), None, 'no data-theme on the page: the system setting decides, nothing to set')
+        self.assertEqual(got['sepia'].get('set'), None, 'a data-theme the panel does not know is not a theme')
 
     def test_s2_a_restarted_server_does_not_break_an_open_page(self):
         got = self.scenario('session_after_restart')

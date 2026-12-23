@@ -1,5 +1,5 @@
 // One picture of the part of a page a note points at. Usage: node server/shoot.mjs '<job json>'
-// job: {origin, siteRoot, pagePath, selector, viewport:{w,h,dpr}, theme, out, rect?, marks?, scrollY?, sandbox}
+// job: {origin, siteRoot, pagePath, selector, viewport:{w,h,dpr}, theme, out, rect?, marks?, scrollY?, sandbox, themeSetByPage?}
 // The design_lab_server.py process builds the job; nothing in it is taken from a browser request except the checked fields.
 //
 // What this script loads (local mode rule 6):
@@ -24,7 +24,7 @@ function done(ok, detail) { console.log(JSON.stringify({ ok, detail })); process
 let job;
 try { job = JSON.parse(process.argv[2]); } catch { done(false, 'job is not JSON'); }
 if (!job || typeof job !== 'object') done(false, 'job is not an object');
-const { origin, siteRoot, pagePath, selector, viewport, theme, out, marks, scrollY, rect, sandbox } = job;
+const { origin, siteRoot, pagePath, selector, viewport, theme, out, marks, scrollY, rect, sandbox, themeSetByPage } = job;
 
 // ---- the job is checked before anything else
 if (typeof origin !== 'string' || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) || !(+origin.split(':')[2] >= 1 && +origin.split(':')[2] <= 65535)) done(false, 'origin refused');
@@ -39,6 +39,7 @@ const STEER = selector === null || selector === undefined;
 if (marks !== undefined && marks !== null && (!Array.isArray(marks) || marks.length > 10 || marks.some((m) => !Array.isArray(m) || m.length < 2 || m.length > 120 || m.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every((c) => Number.isInteger(c) && c >= 0 && c <= 20000))))) done(false, 'marks refused');
 if (scrollY !== undefined && scrollY !== null && !(Number.isInteger(scrollY) && scrollY >= 0 && scrollY <= 100000)) done(false, 'scrollY refused');
 if (!['dark', 'light'].includes(theme)) done(false, 'theme refused');
+if (themeSetByPage !== undefined && themeSetByPage !== null && typeof themeSetByPage !== 'boolean') done(false, 'themeSetByPage refused');
 if (!viewport || !Number.isInteger(viewport.w) || !Number.isInteger(viewport.h) || viewport.w < 200 || viewport.w > 2000 || viewport.h < 120 || viewport.h > 3000
     || !(typeof viewport.dpr === 'number' && viewport.dpr >= 0.25 && viewport.dpr <= 3)) done(false, 'viewport refused');
 if (fs.existsSync(out)) done(false, 'out already exists');
@@ -157,6 +158,8 @@ try {
   if (!resp || resp.status() !== 200) fail('page answered ' + (resp ? resp.status() : 'nothing'));
   if (new URL(page.url()).origin !== origin) fail('the page left its own address');
   await page.evaluate(() => (document.fonts && document.fonts.ready) || null);
+  // a page with its own theme switch (data-theme on <html>) shows what that says, not the browser's colour preference: say the same theme
+  if (themeSetByPage) await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
   await page.waitForTimeout(300);
   const paintMarks = () => page.evaluate((strokes) => {
     const NS = 'http://www.w3.org/2000/svg', d = document.documentElement;

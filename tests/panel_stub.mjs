@@ -37,9 +37,10 @@ class FakeEl {
   fire(type, ev) { for (const f of this.listeners[type] || []) f(Object.assign({ target: this, preventDefault() {}, stopPropagation() {}, pointerId: 1 }, ev || {})); }
 }
 
-export function boot({ fetchImpl, scrollY = 0 }) {
+export function boot({ fetchImpl, scrollY = 0, htmlTheme = null }) {
   const body = new FakeEl('body');
   const docEl = new FakeEl('html');
+  if (htmlTheme) docEl.setAttribute('data-theme', htmlTheme);
   const events = {};
   const document = {
     body, documentElement: docEl, activeElement: null,
@@ -113,6 +114,17 @@ const scenarios = {
     const box = openNote(app, 'move this');
     click(box, 'lab-go'); await tick();
     return { body: srv.bodies[0], message: app.status() };
+  },
+  async theme_payload() {
+    const out = {};
+    for (const t of [null, 'dark', 'light', 'sepia']) {
+      const srv = fakeServer();
+      const app = boot({ fetchImpl: srv.fetch, htmlTheme: t });
+      const box = openNote(app, 'x');
+      click(box, 'lab-go'); await tick();
+      out[String(t)] = { theme: srv.bodies[0].theme, set: srv.bodies[0].theme_set_by_page };
+    }
+    return out;
   },
   async mark_below_the_limit() {
     const srv = fakeServer();

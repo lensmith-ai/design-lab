@@ -177,13 +177,17 @@ def check_note(body) -> dict:
     kind = body.get('kind') if isinstance(body, dict) else None
     if kind not in KINDS:
         raise Refusal(422, 'note shape')
-    allowed = {'v', 'kind', 'url', 'viewport', 'theme', 'text', 'moves', 'marks'}
+    allowed = {'v', 'kind', 'url', 'viewport', 'theme', 'theme_set_by_page', 'text', 'moves', 'marks'}
     allowed |= {'selector', 'tag', 'snippet', 'rect', 'scroll_y'} if kind == 'comment' else {'scroll_y'}
     if set(body) - allowed or not is_v1(body.get('v')):
         raise Refusal(422, 'note shape')
     if body.get('theme') not in THEMES:
         raise Refusal(422, 'theme must be dark or light')
     out = {'kind': kind, 'url': check_url(body.get('url')), 'viewport': check_viewport(body.get('viewport')), 'theme': body['theme']}
+    if 'theme_set_by_page' in body:
+        if body['theme_set_by_page'] is not True:
+            raise Refusal(422, 'theme_set_by_page is true or left out')
+        out['theme_set_by_page'] = True
     text = body.get('text', '')
     if not isinstance(text, str):
         raise Refusal(422, 'text must be text')
@@ -478,7 +482,8 @@ def picture_job(cfg: Config, data: dict, out: Path):
         return None
     return {'origin': cfg.picture_origin, 'siteRoot': str(cfg.site), 'pagePath': data['url'], 'selector': data.get('selector'),
             'viewport': dict(data['viewport'], dpr=min(data['viewport']['dpr'], MAX_DPR)), 'theme': data['theme'], 'out': str(out), 'rect': data.get('rect'),
-            'marks': (data.get('marks') or {}).get('strokes'), 'scrollY': data.get('scroll_y'), 'sandbox': cfg.picture_sandbox}
+            'marks': (data.get('marks') or {}).get('strokes'), 'scrollY': data.get('scroll_y'), 'sandbox': cfg.picture_sandbox,
+            'themeSetByPage': data.get('theme_set_by_page') is True}
 
 
 def take_picture(cfg: Config, data: dict, png: Path) -> tuple:

@@ -718,6 +718,17 @@ class NoteShape(ServerCase):
         for bad in ('/a/../b.html', '/a//b.html', '/a\\b.html', '/a b.html', '/<x>.html', '/a?b.html', '/a#b.html', '/%2e%2e/x', 'plan(1).html', '//evil.example/x'):
             self.assertEqual(self.post(note(url=bad))[0], 422, bad)
 
+    def test_s5_a_theme_the_page_sets_itself_reaches_the_picture_step(self):
+        st, body = self.post(note(theme='dark', theme_set_by_page=True))
+        self.assertEqual((st, self.queue()[0]['theme_set_by_page']), (200, True))
+        self.assertIs(self.jobs[0]['themeSetByPage'], True)
+        self.jobs.clear()
+        self.post(note())
+        self.assertIs(self.jobs[0]['themeSetByPage'], False)
+        self.assertNotIn('theme_set_by_page', self.queue()[1])
+        for bad in (False, 'yes', 1, None, 'true'):
+            self.assertEqual(self.post(dict(note(), theme_set_by_page=bad))[0], 422, bad)
+
     def test_moves_and_marks_are_checked(self):
         for moves in (['louder'], ['bolder', 'bolder'], 'bolder', [1], list(dls.MOVES) + ['simpler']):
             self.assertEqual(self.post(note(moves=moves))[0], 422, moves)

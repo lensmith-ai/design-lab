@@ -17,6 +17,13 @@
     return w.matchMedia && w.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
 
+  /* True when the page itself says which theme it shows (data-theme on <html>): the picture must then say so too, since a picture
+   * that only sets the browser's colour preference shows the other theme on a page with its own switch. */
+  function themeSetByPage(doc) {
+    var t = doc.documentElement.getAttribute('data-theme');
+    return t === 'light' || t === 'dark';
+  }
+
   /* A short unique CSS selector for an element (the shortest unique end of its ancestor path). */
   function selectorFor(el) {
     var doc = el.ownerDocument, html = doc.documentElement;
@@ -95,7 +102,7 @@
   }
 
   return {
-    MOVES: MOVES, MARK_LIMITS: MARK_LIMITS, effectiveTheme: effectiveTheme, selectorFor: selectorFor,
+    MOVES: MOVES, MARK_LIMITS: MARK_LIMITS, effectiveTheme: effectiveTheme, themeSetByPage: themeSetByPage, selectorFor: selectorFor,
     simplifyStroke: simplifyStroke, normalizeMarks: normalizeMarks
   };
 });

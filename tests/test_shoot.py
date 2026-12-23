@@ -54,7 +54,7 @@ class JobChecks(unittest.TestCase):
                {'origin': 'file://'}, {'origin': 'http://user@127.0.0.1:8765'}, {'pagePath': 'http://evil.example/'}, {'pagePath': '//evil.example/x'},
                {'pagePath': '/../x'}, {'pagePath': '/%2e%2e/x'}, {'pagePath': '/a.css'}, {'pagePath': '/missing.html'}, {'siteRoot': 'relative'},
                {'out': 'rel.png'}, {'out': '/tmp/x.txt'}, {'selector': 'a >> b'}, {'theme': 'sepia'}, {'viewport': {'w': 5000, 'h': 800, 'dpr': 1}},
-               {'marks': [[[1, 2]]]}, {'scrollY': -1})
+               {'marks': [[[1, 2]]]}, {'scrollY': -1}, {'themeSetByPage': 'yes'})
         env = {k: v for k, v in os.environ.items() if k != 'NODE_PATH'}
         for over in bad:
             r = subprocess.run([NODE, str(SHOOT), json.dumps(self.job(**over))], capture_output=True, text=True, timeout=60, env=env)
@@ -123,6 +123,10 @@ OFF_ORIGIN_PAGE = """<!doctype html><meta charset=utf-8><title>off origin</title
 TALL_PAGE = """<!doctype html><meta charset=utf-8><title>tall</title><body style="margin:0">
 <div style="display:none"><p id=never>hidden for good</p></div><div style="height:4000px;background:linear-gradient(#f00,#00f)"></div>"""
 
+THEME_PAGE = """<!doctype html><meta charset=utf-8><title>own theme switch</title>
+<style>body{margin:0;font:16px sans-serif} html[data-theme=dark] body{background:#000;color:#fff} html[data-theme=light] body{background:#fff;color:#000}</style>
+<script>document.documentElement.setAttribute('data-theme', 'light')</script><h1 id=t>A page with a saved theme switch</h1>"""
+
 REDIRECT_PAGE = """<!doctype html><meta charset=utf-8><script>location.replace('http://evil.example/');</script><h1>stay</h1>"""
 
 
@@ -159,6 +163,7 @@ class RealBrowser(unittest.TestCase):
         (cls.site / 'local.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>')
         (cls.site / 'redirect.html').write_text(REDIRECT_PAGE)
         (cls.site / 'tall.html').write_text(TALL_PAGE)
+        (cls.site / 'theme.html').write_text(THEME_PAGE)
 
     @classmethod
     def tearDownClass(cls):
@@ -167,11 +172,11 @@ class RealBrowser(unittest.TestCase):
         cls.canary.close()
         cls.tmp.cleanup()
 
-    def shoot(self, selector, rect=None, name='out', page='/', marks=None, scroll_y=None, theme='dark'):
+    def shoot(self, selector, rect=None, name='out', page='/', marks=None, scroll_y=None, theme='dark', theme_set_by_page=None):
         out = Path(self.tmp.name) / (name + '.png')
         out.unlink(missing_ok=True)
         job = {'origin': 'http://127.0.0.1:8765', 'siteRoot': str(self.site), 'pagePath': page, 'selector': selector,
-               'viewport': {'w': 390, 'h': 700, 'dpr': 2}, 'theme': theme, 'out': str(out), 'rect': rect, 'marks': marks, 'scrollY': scroll_y,
+               'viewport': {'w': 390, 'h': 700, 'dpr': 2}, 'theme': theme, 'out': str(out), 'rect': rect, 'marks': marks, 'scrollY': scroll_y, 'themeSetByPage': theme_set_by_page,
                'sandbox': os.geteuid() != 0}   # Chromium cannot start its sandbox as root
         rc, res, took = run_shoot(job)
         return rc, res, out, took
@@ -205,6 +210,13 @@ class RealBrowser(unittest.TestCase):
         self.assertTrue(top[1]['detail'].startswith('fallback: element hidden'), top[1])
         self.assertTrue(down[1]['detail'].startswith('fallback: element hidden'), down[1])
         self.assertNotEqual(top[2].read_bytes(), down[2].read_bytes(), 'scrolled to 1500, not back to the top')
+
+    def test_s5_a_page_with_its_own_theme_switch_is_pictured_in_the_theme_the_note_names(self):
+        plain = self.shoot('#t', page='/theme.html', name='theme-plain', theme='dark')
+        said = self.shoot('#t', page='/theme.html', name='theme-said', theme='dark', theme_set_by_page=True)
+        for rc, res, _o, _t in (plain, said):
+            self.assertEqual((rc, res['ok']), (0, True), res)
+        self.assertNotEqual(plain[2].read_bytes(), said[2].read_bytes(), 'the page says light by itself; the note says dark')
 
     def test_marks_are_painted_into_the_picture(self):
         a = self.shoot('#visible-p', name='plain')[2].read_bytes()
