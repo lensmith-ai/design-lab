@@ -113,6 +113,9 @@ OFF_ORIGIN_PAGE = """<!doctype html><meta charset=utf-8><title>off origin</title
 <script>try { new WebSocket('ws://127.0.0.1:CANARY/'); } catch (e) {} fetch('http://127.0.0.1:CANARY/fetch').catch(() => {});</script>
 <h1 id=t>Only this page's own files load</h1>"""
 
+TALL_PAGE = """<!doctype html><meta charset=utf-8><title>tall</title><body style="margin:0">
+<div style="display:none"><p id=never>hidden for good</p></div><div style="height:4000px;background:linear-gradient(#f00,#00f)"></div>"""
+
 REDIRECT_PAGE = """<!doctype html><meta charset=utf-8><script>location.replace('http://evil.example/');</script><h1>stay</h1>"""
 
 
@@ -148,6 +151,7 @@ class RealBrowser(unittest.TestCase):
         (cls.site / 'off.html').write_text(OFF_ORIGIN_PAGE.replace('CANARY', str(cls.canary.getsockname()[1])))
         (cls.site / 'local.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>')
         (cls.site / 'redirect.html').write_text(REDIRECT_PAGE)
+        (cls.site / 'tall.html').write_text(TALL_PAGE)
 
     @classmethod
     def tearDownClass(cls):
@@ -156,11 +160,11 @@ class RealBrowser(unittest.TestCase):
         cls.canary.close()
         cls.tmp.cleanup()
 
-    def shoot(self, selector, rect=None, name='out', page='/', marks=None):
+    def shoot(self, selector, rect=None, name='out', page='/', marks=None, scroll_y=None, theme='dark'):
         out = Path(self.tmp.name) / (name + '.png')
         out.unlink(missing_ok=True)
         job = {'origin': 'http://127.0.0.1:8765', 'siteRoot': str(self.site), 'pagePath': page, 'selector': selector,
-               'viewport': {'w': 390, 'h': 700, 'dpr': 2}, 'theme': 'dark', 'out': str(out), 'rect': rect, 'marks': marks,
+               'viewport': {'w': 390, 'h': 700, 'dpr': 2}, 'theme': theme, 'out': str(out), 'rect': rect, 'marks': marks, 'scrollY': scroll_y,
                'sandbox': os.geteuid() != 0}   # Chromium cannot start its sandbox as root
         rc, res, took = run_shoot(job)
         return rc, res, out, took
@@ -186,6 +190,14 @@ class RealBrowser(unittest.TestCase):
         w, h = png_size(out)
         self.assertEqual(w, 390 * 2)
         self.assertLess(took, 30)
+
+    def test_m2_the_fallback_picture_is_taken_where_the_page_was_scrolled_to(self):
+        box = {'x': 20, 'y': 100, 'w': 200, 'h': 40}
+        top = self.shoot('#never', rect=box, name='top', page='/tall.html')
+        down = self.shoot('#never', rect=box, name='down', page='/tall.html', scroll_y=1500)
+        self.assertTrue(top[1]['detail'].startswith('fallback: element hidden'), top[1])
+        self.assertTrue(down[1]['detail'].startswith('fallback: element hidden'), down[1])
+        self.assertNotEqual(top[2].read_bytes(), down[2].read_bytes(), 'scrolled to 1500, not back to the top')
 
     def test_marks_are_painted_into_the_picture(self):
         a = self.shoot('#visible-p', name='plain')[2].read_bytes()
