@@ -656,10 +656,26 @@ class NoteShape(ServerCase):
     def test_selector_viewport_and_theme_rules(self):
         for sel in ('', 'a >> b', 'a\nb', 'x' * 301, 5):
             self.assertEqual(self.post(note(selector=sel))[0], 422, repr(sel))
-        for vp in ({'w': 10, 'h': 800}, {'w': 390, 'h': 800, 'x': 1}, {'w': 4000, 'h': 4000, 'dpr': 4}, {'w': 800, 'h': 800, 'dpr': 0.1}, {'w': True, 'h': 800}):
+        for vp in ({'w': 10, 'h': 800}, {'w': 390, 'h': 800, 'x': 1}, {'w': 10 ** 7, 'h': 800}, {'w': 800, 'h': 800, 'dpr': 1000}, {'w': 800, 'h': 800, 'dpr': 0.1}, {'w': True, 'h': 800}):
             self.assertEqual(self.post(note(viewport=vp))[0], 422, vp)
         self.assertEqual(self.post(note(viewport={'w': 1440, 'h': 900, 'dpr': 0.9}))[0], 200)
         self.assertEqual(self.post(note(theme='sepia'))[0], 422)
+
+    def test_m1_a_very_large_or_very_sharp_screen_keeps_the_note_and_limits_only_the_picture(self):
+        for vp in ({'w': 2560, 'h': 1440, 'dpr': 1}, {'w': 3840, 'h': 2160, 'dpr': 2}, {'w': 5120, 'h': 2880, 'dpr': 4}):
+            self.jobs.clear()
+            st, body = self.post(note(viewport=vp, text='a note from a big screen'))
+            self.assertEqual(st, 200, (vp, body))
+            self.assertTrue(body['picture'].startswith('skipped: the window is too large for a picture'), body)
+            self.assertEqual(self.jobs, [], 'no picture job for a window the picture step does not take')
+            self.assertEqual(self.queue()[-1]['viewport'], vp, 'the note records the screen as it was')
+        self.assertEqual(len(self.queue()), 3)
+        for dpr in (3.5, 4, 5.25):   # a sharp screen: the note is kept as sent and the picture is taken at a ratio of 3
+            self.jobs.clear()
+            st, body = self.post(note(viewport={'w': 390, 'h': 844, 'dpr': dpr}))
+            self.assertEqual((st, body['picture']), (200, 'ok'), dpr)
+            self.assertEqual(self.jobs[0]['viewport'], {'w': 390, 'h': 844, 'dpr': 3})
+            self.assertEqual(self.queue()[-1]['viewport']['dpr'], dpr)
 
     def test_moves_and_marks_are_checked(self):
         for moves in (['louder'], ['bolder', 'bolder'], 'bolder', [1], list(dls.MOVES) + ['simpler']):

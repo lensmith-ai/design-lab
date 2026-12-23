@@ -75,7 +75,8 @@ MAX_TEXT = 2000
 FILE_CAP = 2000
 MAX_QUEUE = 8 * 1024 * 1024
 MAX_PICTURE = 6 * 1024 * 1024
-MAX_VW, MAX_VH, MAX_DPR = 2000, 3000, 3   # a 2000 x 3000 viewport at 3x is already a 54 MP bitmap
+MAX_VW, MAX_VH, MAX_DPR = 2000, 3000, 3   # what the PICTURE takes: a 2000 x 3000 viewport at 3x is already a 54 MP bitmap
+NOTE_VW, NOTE_VH, NOTE_DPR = 100000, 100000, 100   # what the NOTE takes: any real screen; only nonsense is refused
 NOT_INSTALLED = ('Node.js is not installed', 'Playwright is not installed')
 # A browser that cannot start its sandbox is a set-up matter, like a missing Node.js, not a failed picture. shoot.mjs says it this way,
 # and the README has a section of exactly this name.
@@ -137,8 +138,8 @@ def check_url(v) -> str:
 def check_viewport(v) -> dict:
     if not isinstance(v, dict) or set(v) - {'w', 'h', 'dpr'} or not {'w', 'h'} <= set(v):
         raise Refusal(422, 'viewport shape')
-    return {'w': int(num(v['w'], 200, MAX_VW, 'viewport w')), 'h': int(num(v['h'], 120, MAX_VH, 'viewport h')),
-            'dpr': num(v.get('dpr', 1), 0.25, MAX_DPR, 'viewport dpr')}
+    return {'w': int(num(v['w'], 200, NOTE_VW, 'viewport w')), 'h': int(num(v['h'], 120, NOTE_VH, 'viewport h')),
+            'dpr': num(v.get('dpr', 1), 0.25, NOTE_DPR, 'viewport dpr')}
 
 
 def check_moves(v) -> list:
@@ -475,12 +476,15 @@ def picture_job(cfg: Config, data: dict, out: Path):
     if page is None or page.suffix.lower() not in ('.html', '.htm'):
         return None
     return {'origin': cfg.picture_origin, 'siteRoot': str(cfg.site), 'pagePath': data['url'], 'selector': data.get('selector'),
-            'viewport': data['viewport'], 'theme': data['theme'], 'out': str(out), 'rect': data.get('rect'),
+            'viewport': dict(data['viewport'], dpr=min(data['viewport']['dpr'], MAX_DPR)), 'theme': data['theme'], 'out': str(out), 'rect': data.get('rect'),
             'marks': (data.get('marks') or {}).get('strokes'), 'scrollY': data.get('scroll_y'), 'sandbox': cfg.picture_sandbox}
 
 
 def take_picture(cfg: Config, data: dict, png: Path) -> tuple:
     """-> (picture status, note). A picture that fails never loses the note. Missing Node.js or Playwright is not a failure."""
+    vp = data['viewport']
+    if vp['w'] > MAX_VW or vp['h'] > MAX_VH:   # the note is kept as sent; only the picture is limited
+        return 'skipped: the window is too large for a picture (over %d x %d pixels)' % (MAX_VW, MAX_VH), None
     job = picture_job(cfg, data, png)
     if job is None:
         return 'skipped: the page is not an HTML file in the site folder', None
