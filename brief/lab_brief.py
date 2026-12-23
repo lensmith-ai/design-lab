@@ -11,7 +11,8 @@
         beside the draft with only those notes. Notes you leave out stay queued for the next draft. It refuses when the
         queue changed under the draft or another round was confirmed first.
   python3 brief/lab_brief.py mark    --data DIR (--id NOTE_ID | --round N) --status STATUS [--note TEXT]
-        Appends one line to DIR/status.jsonl. STATUS is queued, in-round, staged, applied, declined or left-out;
+        Appends one line to DIR/status.jsonl. STATUS is queued, in-round, staged, applied, declined or left-out
+        (queued only for a note no round has read: to ask again for one that was used, leave a fresh note);
         declined and left-out need --note with the reason. --round N marks every note that round N built (notes
         already marked applied, declined or left-out are left alone).
   python3 brief/lab_brief.py status  --data DIR [--limit N]
@@ -402,6 +403,11 @@ def cmd_mark(a) -> str:
         raise Refused('%s needs --note with the reason: it shows beside the note' % a.status)
     rows = read_queue(data)
     known = {str(r.get('id')) for _i, r, _raw in rows if r}
+    if a.status == 'queued':   # a note a round has read cannot go back to the queue: its round stays as it is
+        used = consumed_lines(read_rounds(data))
+        if a.round is not None or any(i in used for i, r, _raw in rows if r and str(r.get('id')) == a.id):
+            raise Refused('a note that was used in a round cannot be marked queued again (its round stays as it was). '
+                          'To ask for the change again, leave a fresh note on the page.')
     if a.id is not None:
         if not ID_RE.fullmatch(a.id) or a.id not in known:
             raise Refused('no note with id %s in the queue' % oneline(a.id, 40))

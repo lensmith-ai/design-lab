@@ -399,6 +399,49 @@ class MarksBeforeAndAfterTheDraft(Fixture):
         rc, text = self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--numbers', ','.join(map(str, n)), '--data', str(self.data))
         self.assertEqual(rc, 0, text)
 
+    def status_of(self, rid):
+        rc, text = self.run_cli('status', '--data', str(self.data))
+        return [ln.split()[1] for ln in text.splitlines() if ln.startswith(rid)][0]
+
+    def confirmed(self):
+        self.draft()
+        rc, text = self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--all', '--data', str(self.data))
+        self.assertEqual(rc, 0, text)
+
+    def test_r2_queued_is_refused_on_a_note_a_round_has_used_by_id(self):
+        self.confirmed()
+        before = (self.data / 'rounds.jsonl').read_text()
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--id', ROWS[0]['id'], '--status', 'queued')
+        self.assertEqual(rc, 2, text)
+        self.assertIn('leave a fresh note on the page', text)
+        self.assertFalse((self.data / 'status.jsonl').exists(), 'nothing written')
+        self.assertEqual((self.data / 'rounds.jsonl').read_text(), before, 'the round and its evidence stay as they were')
+        self.assertEqual(self.status_of(ROWS[0]['id']), 'in-round')
+
+    def test_r2_queued_is_refused_for_a_whole_round(self):
+        self.confirmed()
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--round', '1', '--status', 'queued')
+        self.assertEqual(rc, 2, text)
+        self.assertFalse((self.data / 'status.jsonl').exists())
+        self.assertEqual({self.status_of(r['id']) for r in ROWS[:4]}, {'in-round'})
+
+    def test_r2_an_old_queued_mark_on_a_used_note_does_not_hide_the_round(self):
+        self.confirmed()
+        (self.data / 'status.jsonl').write_text(json.dumps({'id': ROWS[0]['id'], 'status': 'queued', 'at': '2026-11-06T22:00:00Z', 'round': 1}) + '\n')
+        self.assertEqual(self.status_of(ROWS[0]['id']), 'in-round')
+        # a later real mark still wins
+        self.mark(ROWS[0]['id'], 'staged', 'looking')
+        self.assertEqual(self.status_of(ROWS[0]['id']), 'staged')
+
+    def test_r2_a_note_requeued_before_a_round_reads_in_round_after_the_confirmation(self):
+        self.mark(ROWS[1]['id'], 'declined')
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--id', ROWS[1]['id'], '--status', 'queued')
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(self.status_of(ROWS[1]['id']), 'queued')
+        self.confirmed()
+        self.assertEqual(self.status_of(ROWS[1]['id']), 'in-round')
+        self.assertIn('search bar', (self.data / 'd1' / 'round-1-brief.md').read_text(), 'it was in the brief')
+
     def test_s1_a_round_mark_leaves_a_left_out_note_alone(self):
         self.draft()
         self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--all', '--data', str(self.data))

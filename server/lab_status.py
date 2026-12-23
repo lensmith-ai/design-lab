@@ -134,6 +134,8 @@ def _build(data: Path, limit: int) -> dict:
                 reasons = {str(x.get('id')): x.get('reason') for x in (rd.get('left_out') or []) if isinstance(x, dict)}
                 item['note'] = clean(reasons.get(rid) or 'Read by the round, not a request.', 200)
         m = marks.get(rid)
+        if m and m['status'] == 'queued' and rd is not None:
+            m = None   # a round has read the note: an earlier (or old-release) queued mark never hides the round's status
         if m:
             if m['status'] != item['status']:
                 item['note'] = ''          # the round's reason belongs to the round's status, not to a later mark
