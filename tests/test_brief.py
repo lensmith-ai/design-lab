@@ -350,6 +350,67 @@ class Confirm(Fixture):
         self.assertIn('not JSON', text)
 
 
+class MarksBeforeAndAfterTheDraft(Fixture):
+    """M4 and S1: what you marked is respected by the draft, rechecked by confirm and kept by a round mark."""
+    def mark(self, rid, status, note='why'):
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--id', rid, '--status', status, '--note', note)
+        self.assertEqual(rc, 0, text)
+
+    def test_m4_a_note_marked_applied_declined_or_left_out_is_not_drafted(self):
+        self.mark(ROWS[0]['id'], 'declined')
+        self.mark(ROWS[1]['id'], 'applied')
+        self.mark(ROWS[3]['id'], 'left-out')
+        self.mark(ROWS[2]['id'], 'staged')   # staged still wants looking at: it stays in
+        d, text = self.draft()
+        self.assertEqual([it['id'] for it in d['items']], [ROWS[2]['id']])
+        b = self.brief()
+        for gone in ('words:\nnote 1', 'words:\nsearch bar', 'named moves: bolder'):
+            self.assertNotIn(gone, b)
+        self.assertIn('calmer overall', b)
+        self.assertIn('Not drafted, already marked: %s (declined); %s (applied); %s (left-out)' % (ROWS[0]['id'], ROWS[1]['id'], ROWS[3]['id']), text)
+
+    def test_m4_a_note_marked_later_can_be_drafted_again_if_it_is_marked_queued(self):
+        self.mark(ROWS[0]['id'], 'declined')
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--id', ROWS[0]['id'], '--status', 'queued')
+        self.assertEqual(rc, 0, text)
+        d, _t = self.draft()
+        self.assertIn(ROWS[0]['id'], [it['id'] for it in d['items']])
+
+    def test_m4_nothing_to_draft_when_every_note_is_marked(self):
+        for r in ROWS[:4]:
+            self.mark(r['id'], 'declined')
+        rc, text = self.run_cli('draft', '--data', str(self.data), '--out', str(self.data / 'd1'))
+        self.assertEqual(rc, 0)
+        self.assertIn('nothing to draft', text)
+        self.assertIn('4 already marked', text)
+        self.assertFalse((self.data / 'd1').exists())
+
+    def test_m4_confirm_refuses_a_note_marked_since_the_draft_and_writes_nothing(self):
+        d, _t = self.draft()
+        self.mark(ROWS[1]['id'], 'declined')
+        rc, text = self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--all', '--data', str(self.data))
+        self.assertEqual(rc, 2, text)
+        self.assertIn('marked since draft', text)
+        self.assertIn(ROWS[1]['id'] + ' (declined)', text)
+        self.assertFalse((self.data / 'rounds.jsonl').exists())
+        self.assertFalse(list((self.data / 'd1').glob('round-*')))
+        # leaving the marked note out is the way through
+        n = [it['n'] for it in d['items'] if it['id'] != ROWS[1]['id']]
+        rc, text = self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--numbers', ','.join(map(str, n)), '--data', str(self.data))
+        self.assertEqual(rc, 0, text)
+
+    def test_s1_a_round_mark_leaves_a_left_out_note_alone(self):
+        self.draft()
+        self.run_cli('confirm', str(self.data / 'd1' / 'draft.json'), '--all', '--data', str(self.data))
+        self.mark(ROWS[1]['id'], 'left-out', 'not now')
+        rc, text = self.run_cli('mark', '--data', str(self.data), '--round', '1', '--status', 'applied')
+        self.assertIn('LAB-BRIEF MARKED 3 note(s) as applied (round 1)', text)
+        rc, text = self.run_cli('status', '--data', str(self.data))
+        line = [ln for ln in text.splitlines() if ln.startswith(ROWS[1]['id'])][0]
+        self.assertIn('left-out', line)
+        self.assertIn('not now', line)
+
+
 class Mark(Fixture):
     def test_mark_writes_status_lines_the_panel_reads(self):
         rid = ROWS[1]['id']

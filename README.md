@@ -93,7 +93,7 @@ Lines for the element, page text, box, screen size and theme are cut from this e
 
 ## Statuses
 
-A note is `queued` when it arrives and `in a round` after `confirm`. You then set it with `mark --status`: `staged` (built, waiting for you to look), `applied` (made), `declined` or `left-out` (both with `--note "why"`). Design Lab never checks whether a change was really made; the status says what you marked.
+A note is `queued` when it arrives and `in a round` after `confirm`. You then set it with `mark --status`: `staged` (built, waiting for you to look), `applied` (made), `declined` or `left-out` (both with `--note "why"`). Design Lab never checks whether a change was really made; the status says what you marked. A note you marked `applied`, `declined` or `left-out` is not put in a later draft (the draft lists it as already marked), `confirm` refuses a note you marked after the draft was made, and `mark --round` leaves such notes as they are. To ask for one again, mark it `queued`.
 
 ## Limits
 

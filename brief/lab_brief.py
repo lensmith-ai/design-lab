@@ -2,7 +2,7 @@
 """lab_brief.py: turn the Design Lab queue into one brief for your coding agent, and keep the status of each note.
 
   python3 brief/lab_brief.py draft   --data DIR [--site DIR] [--out DIR]
-        Reads the notes that are in no confirmed round yet, numbers them, and writes a new folder (DIR/drafts/<draft id>/
+        Reads the notes that are in no confirmed round yet (and not marked applied, declined or left-out), numbers them, and writes a new folder (DIR/drafts/<draft id>/
         unless --out names another) with brief.md (a preview of the brief), list.txt (the numbered list for you) and
         draft.json (what confirm needs). With --site, each note also names the file in that folder that serves its page.
         It uses up no notes. With no notes to draft it says so and writes nothing.
@@ -13,7 +13,7 @@
   python3 brief/lab_brief.py mark    --data DIR (--id NOTE_ID | --round N) --status STATUS [--note TEXT]
         Appends one line to DIR/status.jsonl. STATUS is queued, in-round, staged, applied, declined or left-out;
         declined and left-out need --note with the reason. --round N marks every note that round N built (notes
-        already marked applied or declined are left alone).
+        already marked applied, declined or left-out are left alone).
   python3 brief/lab_brief.py status  --data DIR [--limit N]
         Prints each note's status, newest first: the same list the panel shows.
 
@@ -43,6 +43,7 @@ KINDS = ('comment', 'steer')
 STATUSES = lab_status.STATUSES
 ID_RE = re.compile(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}')   # ASCII digits only: \d would take any Unicode digit
 MAX_TEXT = 2000
+CLOSED = ('applied', 'declined', 'left-out')   # a note marked like this is not asked for again: a draft skips it, a round mark leaves it
 
 
 class Refused(Exception):
@@ -119,6 +120,19 @@ def check_rounds_against_queue(rows: list, rounds: list):
                       % last.get('round'))
 
 
+def last_marks(data: Path) -> dict:
+    """note id -> the status of its last mark (the last mark wins, as in the panel's list)."""
+    out = {}
+    try:
+        rows = lab_status.json_rows(paths(data)['status'])
+    except lab_status.TooBig as e:
+        raise Refused(lab_status.TOO_BIG % (e, lab_status.MAX_READ // (1024 * 1024)))
+    for _i, r, _raw in rows:
+        if r and isinstance(r.get('id'), str) and r.get('status') in STATUSES:
+            out[r['id']] = r['status']
+    return out
+
+
 def consumed_lines(rounds: list) -> set:
     s = set()
     for r in rounds:
@@ -126,9 +140,11 @@ def consumed_lines(rounds: list) -> set:
     return s
 
 
-def classify(rows: list, consumed: set):
-    """-> (items, left_out). Every line that is in no round lands in exactly one of the two."""
-    items, left = [], []
+def classify(rows: list, consumed: set, marks: dict = None):
+    """-> (items, left_out, marked). Every line that is in no round lands in exactly one of the three. `marked` are notes whose last
+    mark says no change is wanted (applied, declined or left-out): they are not in the brief, and they stay unread by any round."""
+    items, left, marked = [], [], []
+    marks = marks or {}
     for i, r, _raw in rows:
         if i in consumed:
             continue
@@ -142,12 +158,14 @@ def classify(rows: list, consumed: set):
             left.append({'line': i, 'id': rid, 'reason': 'kind %s is not a note' % oneline(r.get('kind'), 20)})
         elif not text_block(r.get('text')) and not r.get('moves') and not r.get('marks'):
             left.append({'line': i, 'id': rid, 'reason': 'it has no words, moves or marks'})
+        elif marks.get(rid) in CLOSED:
+            marked.append({'line': i, 'id': rid, 'status': marks[rid]})
         else:
             items.append({'line': i, 'row': r})
     by_page = sorted(items, key=lambda it: (oneline(it['row'].get('url'), 300), it['line']))
     for n, it in enumerate(by_page, 1):
         it['n'] = n
-    return by_page, left
+    return by_page, left, marked
 
 
 def picture_of(data: Path, row: dict):
@@ -173,11 +191,13 @@ def short(it) -> str:
     return line[:200]
 
 
-def list_text(items, left) -> str:
+def list_text(items, left, marked=()) -> str:
     lines = ['Notes in no round yet: %d' % len(items), '']
     lines += [short(it) for it in items]
     if left:
         lines += ['', 'Left out (not notes): ' + '; '.join('line %d (%s)' % (d['line'], d['reason']) for d in left)]
+    if marked:
+        lines += ['', 'Not drafted, already marked: ' + '; '.join('%s (%s)' % (d['id'], d['status']) for d in marked)]
     lines += ['', 'Start a round with all of them:  python3 brief/lab_brief.py confirm <draft.json> --all --data <data folder>',
               'or with some of them:            python3 brief/lab_brief.py confirm <draft.json> --numbers 1,3 --data <data folder>']
     return '\n'.join(lines) + '\n'
@@ -285,9 +305,10 @@ def cmd_draft(a) -> str:
     rows = read_queue(data)
     rounds = read_rounds(data)
     check_rounds_against_queue(rows, rounds)
-    items, left = classify(rows, consumed_lines(rounds))
+    items, left, marked = classify(rows, consumed_lines(rounds), last_marks(data))
     if not items:
-        return 'LAB-BRIEF DRAFT: nothing to draft, no note is waiting outside a round (%d line(s) left out); nothing written' % len(left)
+        return ('LAB-BRIEF DRAFT: nothing to draft, no note is waiting outside a round (%d line(s) left out, %d already marked %s); nothing written'
+                % (len(left), len(marked), '/'.join(CLOSED)))
     site = str(Path(a.site).resolve()) if a.site else None
     if site and not Path(site).is_dir():
         raise Refused('--site %s is not a folder' % a.site)
@@ -308,7 +329,7 @@ def cmd_draft(a) -> str:
              'queue_prefix_sha256': lab_status.prefix_hash(rows, len(rows)), 'prior_round': rounds[-1].get('round') if rounds else None,
              'site': site, 'items': [{'n': it['n'], 'line': it['line'], 'id': it['row'].get('id')} for it in items], 'left_out': left}
     write_new(out / 'draft.json', json.dumps(state, indent=2, sort_keys=True) + '\n')
-    write_new(out / 'list.txt', list_text(items, left))
+    write_new(out / 'list.txt', list_text(items, left, marked))
     write_new(out / 'brief.md', brief_text(data, draft_id, items, site))
     sys.stdout.write((out / 'list.txt').read_text(encoding='utf-8'))
     return 'LAB-BRIEF DRAFT OK %s: %d note(s), %d left out; brief %s; to start a round use %s' % (
@@ -349,6 +370,10 @@ def cmd_confirm(a) -> str:
         raise Refused('the draft has no notes')
     picked = sorted(valid) if a.all else parse_numbers(a.numbers, valid)
     chosen = [it for it in d['items'] if it['n'] in picked]
+    marks = last_marks(data)   # a mark made after the draft is as binding as one made before it
+    late = ['%s (%s)' % (oneline(it['id'], 40), marks[it['id']]) for it in chosen if marks.get(it['id']) in CLOSED]
+    if late:
+        raise Refused('marked since draft %s: %s. Run draft again, or leave them out with --numbers' % (oneline(d.get('draft_id'), 40), ', '.join(late)))
     rnd = (rounds[-1].get('round') if rounds and isinstance(rounds[-1].get('round'), int) else 0) + 1
     out = Path(a.draft).parent / ('round-%d-brief.md' % rnd)
     by_line = {i: r for i, r, _raw in rows}
@@ -388,7 +413,7 @@ def cmd_mark(a) -> str:
         closed = {}
         for _i, r, _raw in lab_status.json_rows(paths(data)['status']):
             if r and isinstance(r.get('id'), str):
-                closed[r['id']] = r.get('status') in ('applied', 'declined')
+                closed[r['id']] = r.get('status') in CLOSED
         ids, rnd = [i for i in found[0].get('built_ids', []) if not closed.get(i)], a.round
     stamp_now = now().strftime('%Y-%m-%dT%H:%M:%SZ')
     for i in ids:
