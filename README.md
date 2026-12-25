@@ -6,22 +6,13 @@ Design Lab lets you leave notes on a web page you are tuning, then turns those n
 
 On a computer you Alt-click a part of the page. On a touch screen you press and hold it for about two-thirds of a second. A box opens for your words. You can also pick a named move (bolder, quieter, more space, simpler, bigger on phone), draw a mark, or steer the whole page. A small Python server on your computer serves a folder of your pages and files each note as one line in a queue file. A script turns the queue into one brief. The brief goes to whatever coding agent you choose, which may be a hosted model.
 
-## Install
+## Quick start
 
-Python 3 (tested with 3.12) is enough to leave notes and write briefs. For a picture of the part you pointed at, you also need Node.js (tested with 22). Then run, in the repository folder (both commands download from the internet):
-
-```
-npm install
-npx playwright install chromium
-```
-
-Without them every note is still kept, and the panel says "No picture (Node.js is not installed)" or "No picture (Playwright is not installed)". On Ubuntu 23.10 and later Chromium's sandbox may not start: see [If the browser sandbox cannot start](#if-the-browser-sandbox-cannot-start).
-
-## First use
-
-Get the repository with `git clone https://github.com/lensmith-ai/design-lab.git`, open a terminal in its folder and start the server on the demo page, with a new folder for the notes:
+You need Git, Python 3 (tested with 3.12) and a web browser. There is nothing to install.
 
 ```
+git clone https://github.com/lensmith-ai/design-lab.git
+cd design-lab
 python3 server/design_lab_server.py --site demo --data ~/design-lab-notes
 ```
 
@@ -32,6 +23,8 @@ Open `http://127.0.0.1:8765/?lab=1`. The Lab button and a small panel appear in 
 3. The panel says `Sent. Status: queued.` The note is now one line in `~/design-lab-notes/queue.jsonl`.
 
 To try press and hold without a phone: in Chrome or Edge, open the developer tools, turn on the device toolbar, reload, and hold the mouse button down on the heading. On a phone-sized screen the panel starts closed; the Lab button opens it.
+
+## From notes to a brief
 
 In a second terminal, in the same folder:
 
@@ -53,6 +46,17 @@ python3 brief/lab_brief.py status --data ~/design-lab-notes
 ```
 
 The panel's "My notes and their status" now shows the note as Applied. Stop the server with Ctrl-C.
+
+## Pictures of the part you pointed at (optional)
+
+Without this step every note is still kept, and the panel says "No picture (Node.js is not installed)" or "No picture (Playwright is not installed)". For pictures you also need Node.js (tested with 22). Stop the server, run these in the repository folder (both download from the internet), then start it again:
+
+```
+npm install
+npx playwright install chromium
+```
+
+On Ubuntu 23.10 and later Chromium's sandbox may not start: see [If the browser sandbox cannot start](#if-the-browser-sandbox-cannot-start).
 
 ## What the brief looks like
 
