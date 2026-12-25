@@ -167,7 +167,7 @@ Tested on Linux (Ubuntu 24.04) with Python 3.12, Node.js 22.23, Playwright 1.60.
 
 ## Bugs and security
 
-Report bugs in [the issues](https://github.com/lensmith-ai/design-lab/issues). Report a security problem privately, as [SECURITY.md](SECURITY.md) says.
+Report bugs in [the issues](https://github.com/lensmith-ai/design-lab/issues). To change something, see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 
